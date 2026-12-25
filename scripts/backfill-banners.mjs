@@ -126,4 +126,97 @@ async function main() {
       !r.disabled &&
       r.name !== ".github" &&
       (!only ||
-        r.full_name.toLowerCase() === only
+        r.full_name.toLowerCase() === only ||
+        r.name.toLowerCase() === only)
+  );
+
+  console.log(`Backfilling banners for ${repos.length} repo(s); dry-run=${dryRun}`);
+
+  const summary = { direct: [], pr: [], skipped: [], failed: [], dryRun: [] };
+
+  for (const repo of repos) {
+    if (repo.size === 0) {
+      console.log(`[SKIP] ${repo.full_name}: empty repository (no commits)`);
+      summary.skipped.push(`${repo.full_name} (empty)`);
+      continue;
+    }
+
+    const defaultBranch = repo.default_branch || "main";
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "banners-"));
+
+    try {
+      execFileSync("node", ["scripts/generate-readme-banner.mjs"], {
+        env: {
+          ...process.env,
+          REPO_NAME: repo.name,
+          ASSETS_DIR: path.resolve("assets"),
+          OUT_DIR: tmpDir,
+        },
+        stdio: "inherit",
+      });
+
+      if (dryRun) {
+        for (const file of BANNER_FILES) {
+          const repoPath = `assets/${file}`;
+          const sha = await getExistingSha(request, repo.full_name, repoPath, defaultBranch);
+          console.log(
+            `[DRY-RUN] ${repo.full_name}: ${repoPath} (${sha ? "update" : "create"})`
+          );
+        }
+        summary.dryRun.push(repo.full_name);
+        continue;
+      }
+
+      try {
+        await uploadBannersToBranch(request, repo.full_name, defaultBranch, tmpDir);
+        summary.direct.push(repo.full_name);
+      } catch (directErr) {
+        if (!isProtectedBranchError(directErr)) {
+          throw directErr;
+        }
+
+        console.warn(
+          `[PROTECTED] ${repo.full_name} (${defaultBranch}) requires a PR. Falling back to ${PR_BRANCH}...`
+        );
+
+        await ensurePrBranch(request, repo.full_name, defaultBranch);
+        await uploadBannersToBranch(request, repo.full_name, PR_BRANCH, tmpDir);
+        const prUrl = await openOrReusePullRequest(
+          request,
+          repo.owner?.login || ownerRaw,
+          repo.full_name,
+          defaultBranch
+        );
+        console.log(`[PR] ${repo.full_name}: ${prUrl}`);
+        summary.pr.push(`${repo.full_name} -> ${prUrl}`);
+      }
+    } catch (repoErr) {
+      console.error(`[FAILED] ${repo.full_name}: ${repoErr.message || repoErr}`);
+      summary.failed.push(`${repo.full_name}: ${repoErr.message || repoErr}`);
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
+  }
+
+  console.log("\n=== Backfill Summary ===");
+  if (dryRun) console.log(`Dry-run repos:  ${summary.dryRun.length}`);
+  console.log(`Direct commits: ${summary.direct.length}`);
+  console.log(`Pull requests:  ${summary.pr.length}`);
+  console.log(`Skipped:        ${summary.skipped.length}`);
+  console.log(`Failed:         ${summary.failed.length}`);
+
+  if (summary.pr.length > 0) {
+    console.log("\nPRs opened/updated:");
+    for (const item of summary.pr) console.log(`  - ${item}`);
+  }
+
+  if (summary.failed.length > 0) {
+    console.log("\nFailures (logged and skipped):");
+    for (const item of summary.failed) console.log(`  - ${item}`);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
