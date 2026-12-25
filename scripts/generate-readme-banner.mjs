@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -13,64 +12,97 @@ import sharp from 'sharp';
 const repoRoot = process.cwd();
 
 /**
- * Input template asset paths.
+ * Base directory containing templates and fonts.
+ * Override with ASSETS_DIR when running from REVREBEL/.github directly.
  *
- * @type {{ light: string, dark: string }}
+ * @type {string}
  */
-const templatePaths = {
-  light: path.join(repoRoot, '.github/assets/templates/readme-banner_light.jpg'),
-  dark: path.join(repoRoot, '.github/assets/templates/readme-banner_dark.jpg')
-};
+const assetsDir = process.env.ASSETS_DIR
+  ? path.resolve(process.env.ASSETS_DIR)
+  : path.join(repoRoot, '.github/assets');
 
 /**
- * Output banner asset paths.
+ * Directory where generated banner PNGs are written.
+ * Override with OUT_DIR (e.g., repo root or a temp dir during backfill).
  *
- * @type {{ light: string, dark: string }}
+ * @type {string}
  */
-const outputPaths = {
-  light: path.join(repoRoot, '.github/assets/readme-banner_light.png'),
-  dark: path.join(repoRoot, '.github/assets/readme-banner_dark.png')
-};
+const outDir = process.env.OUT_DIR
+  ? path.resolve(process.env.OUT_DIR)
+  : assetsDir;
 
 /**
  * Brand font asset paths.
- *
  * WOFF2 is preferred for compact embedding. WOFF is used as fallback.
  *
  * @type {{ woff2: string, woff: string }}
  */
 const fontPaths = {
-  woff2: path.join(repoRoot, '.github/assets/fonts/khand-bold.woff2'),
-  woff: path.join(repoRoot, '.github/assets/fonts/khand-bold.woff')
+  woff2: path.join(assetsDir, 'fonts/khand-bold.woff2'),
+  woff: path.join(assetsDir, 'fonts/khand-bold.woff'),
 };
 
 /**
- * Maximum banner title width in pixels before wrapping.
- *
- * @type {number}
+ * Banner generation configs (README 1500x500 + Social 1280x640).
  */
-const maxTextWidth = 760;
-
-/**
- * Starting X position for the title block.
- *
- * @type {number}
- */
-const titleX = 72;
-
-/**
- * Starting Y position for the first line of the title block.
- *
- * @type {number}
- */
-const titleY = 455;
-
-/**
- * Maximum number of title lines to render.
- *
- * @type {number}
- */
-const maxLines = 2;
+const bannerConfigs = [
+  {
+    name: 'README Light',
+    inputPath: path.join(assetsDir, 'templates/readme-banner_light.jpg'),
+    outputPath: path.join(outDir, 'revrebel-readme-banner-light.png'),
+    textColor: '#1E447C',
+    subtitleColor: '#1E447C',
+    titleX: 72,
+    titleY: 455,
+    maxTextWidth: 760,
+    maxLines: 2,
+    titleFontSize: 75,
+    subtitleFontSize: 20,
+    lineHeight: 82,
+  },
+  {
+    name: 'README Dark',
+    inputPath: path.join(assetsDir, 'templates/readme-banner_dark.jpg'),
+    outputPath: path.join(outDir, 'revrebel-readme-banner_dark.png'),
+    textColor: '#F3F2ED',
+    subtitleColor: '#F3F2ED',
+    titleX: 72,
+    titleY: 455,
+    maxTextWidth: 760,
+    maxLines: 2,
+    titleFontSize: 75,
+    subtitleFontSize: 20,
+    lineHeight: 82,
+  },
+  {
+    name: 'Social Light',
+    inputPath: path.join(assetsDir, 'templates/social-banner_light.jpg'),
+    outputPath: path.join(outDir, 'revrebel-social-banner_light.png'),
+    textColor: '#1E447C',
+    subtitleColor: '#1E447C',
+    titleX: 108,
+    titleY: 345,
+    maxTextWidth: 590,
+    maxLines: 2,
+    titleFontSize: 75,
+    subtitleFontSize: 20,
+    lineHeight: 82,
+  },
+  {
+    name: 'Social Dark',
+    inputPath: path.join(assetsDir, 'templates/social-banner_dark.jpg'),
+    outputPath: path.join(outDir, 'revrebel-social-banner_dark.png'),
+    textColor: '#F3F2ED',
+    subtitleColor: '#F3F2ED',
+    titleX: 108,
+    titleY: 345,
+    maxTextWidth: 590,
+    maxLines: 2,
+    titleFontSize: 75,
+    subtitleFontSize: 20,
+    lineHeight: 82,
+  },
+];
 
 /**
  * Approximate character width factor used to estimate line wrapping.
@@ -79,20 +111,6 @@ const maxLines = 2;
  * @type {number}
  */
 const averageCharWidthFactor = 0.46;
-
-/**
- * Banner title font size in pixels.
- *
- * @type {number}
- */
-const titleFontSize = 74;
-
-/**
- * Subtitle font size in pixels.
- *
- * @type {number}
- */
-const subtitleFontSize = 20;
 
 /**
  * Get the repository slug from environment variables.
@@ -106,13 +124,11 @@ const subtitleFontSize = 20;
  */
 function getRepoSlug() {
   const explicitRepoName = process.env.REPO_NAME?.trim();
-
   if (explicitRepoName) {
     return explicitRepoName;
   }
 
   const githubRepository = process.env.GITHUB_REPOSITORY?.trim();
-
   if (githubRepository) {
     const parts = githubRepository.split('/');
     return parts[parts.length - 1];
@@ -120,7 +136,6 @@ function getRepoSlug() {
 
   return path.basename(repoRoot);
 }
-
 
 /**
  * Convert a slug-like repository name into an uppercase display title.
@@ -140,7 +155,6 @@ function formatRepoTitle(repoSlug) {
 
   return normalized.toUpperCase();
 }
-
 
 /**
  * Escape XML special characters for safe SVG text rendering.
@@ -171,19 +185,12 @@ function wrapTitle(title, fontSize, maxWidthPx, lineLimit) {
   const lines = [];
   let currentLine = '';
 
-  /**
-   * Estimate width of a text line.
-   *
-   * @param {string} line - Candidate line.
-   * @returns {number} Estimated width in pixels.
-   */
   function estimateWidth(line) {
     return line.length * fontSize * averageCharWidthFactor;
   }
 
   for (const word of words) {
     const candidate = currentLine ? `${currentLine} ${word}` : word;
-
     if (estimateWidth(candidate) <= maxWidthPx) {
       currentLine = candidate;
       continue;
@@ -206,7 +213,6 @@ function wrapTitle(title, fontSize, maxWidthPx, lineLimit) {
 
   if (lines.length < lineLimit) {
     const finalLine = [currentLine, ...remainingWords].filter(Boolean).join(' ').trim();
-
     if (finalLine) {
       lines.push(finalLine);
     }
@@ -219,23 +225,14 @@ function wrapTitle(title, fontSize, maxWidthPx, lineLimit) {
 
 /**
  * Read the preferred font payload for SVG embedding.
- *
  * WOFF2 is preferred, then WOFF.
  *
  * @returns {{ mimeType: string, format: string, base64: string }} Embedded font payload.
  */
 function getEmbeddedFont() {
   const candidates = [
-    {
-      filePath: fontPaths.woff2,
-      mimeType: 'font/woff2',
-      format: 'woff2'
-    },
-    {
-      filePath: fontPaths.woff,
-      mimeType: 'font/woff',
-      format: 'woff'
-    }
+    { filePath: fontPaths.woff2, mimeType: 'font/woff2', format: 'woff2' },
+    { filePath: fontPaths.woff, mimeType: 'font/woff', format: 'woff' },
   ];
 
   for (const candidate of candidates) {
@@ -243,7 +240,7 @@ function getEmbeddedFont() {
       return {
         mimeType: candidate.mimeType,
         format: candidate.format,
-        base64: fs.readFileSync(candidate.filePath).toString('base64')
+        base64: fs.readFileSync(candidate.filePath).toString('base64'),
       };
     }
   }
@@ -255,16 +252,6 @@ function getEmbeddedFont() {
 
 /**
  * Build an SVG overlay for the banner title/subtitle.
- *
- * @param {object} options - Overlay options.
- * @param {string} options.title - Main banner title.
- * @param {string} options.subtitle - Secondary banner line.
- * @param {string} options.textColor - Main title color.
- * @param {string} options.subtitleColor - Subtitle color.
- * @param {number} options.width - Canvas width.
- * @param {number} options.height - Canvas height.
- * @param {{ mimeType: string, format: string, base64: string }} options.brandFont - Embedded font payload.
- * @returns {Buffer} SVG buffer ready for Sharp composite.
  */
 function buildSvgOverlay({
   title,
@@ -273,41 +260,26 @@ function buildSvgOverlay({
   subtitleColor,
   width,
   height,
-  brandFont
+  brandFont,
+  titleX,
+  titleY,
+  maxTextWidth,
+  maxLines,
+  titleFontSize,
+  subtitleFontSize,
+  lineHeight,
 }) {
   const wrappedLines = wrapTitle(title, titleFontSize, maxTextWidth, maxLines);
-  const lineHeight = 82;
   const subtitleOffset = 42 + (wrappedLines.length - 1) * lineHeight;
 
   const titleSvg = wrappedLines
     .map((line, index) => {
       const y = titleY + index * lineHeight;
-
-      return `
-        <text
-          x="${titleX}"
-          y="${y}"
-          font-family="RRBrand"
-          font-size="${titleFontSize}"
-          font-weight="700"
-          letter-spacing=".95"
-          fill="${textColor}"
-        >${escapeXml(line)}</text>
-      `;
+      return `<text x="${titleX}" y="${y}" font-family="RRBrand" font-size="${titleFontSize}" font-weight="700" letter-spacing=".95" fill="${textColor}">${escapeXml(line)}</text>`;
     })
     .join('\n');
 
-  const subtitleSvg = `
-    <text
-      x="${titleX}"
-      y="${titleY + subtitleOffset}"
-      font-family="Arial, Helvetica, sans-serif"
-      font-size="${subtitleFontSize}"
-      font-weight="700"
-      letter-spacing="2"
-      fill="${subtitleColor}"
-    >${escapeXml(subtitle)}</text>
-  `;
+  const subtitleSvg = `<text x="${titleX}" y="${titleY + subtitleOffset}" font-family="Arial, Helvetica, sans-serif" font-size="${subtitleFontSize}" font-weight="700" letter-spacing="2" fill="${subtitleColor}">${escapeXml(subtitle)}</text>`;
 
   const svg = `
     <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
@@ -321,7 +293,6 @@ function buildSvgOverlay({
           }
         </style>
       </defs>
-
       ${titleSvg}
       ${subtitleSvg}
     </svg>
@@ -334,7 +305,6 @@ function buildSvgOverlay({
  * Ensure the output folder exists.
  *
  * @param {string} outputFilePath - Path to the generated output file.
- * @returns {void}
  */
 function ensureOutputDirectory(outputFilePath) {
   fs.mkdirSync(path.dirname(outputFilePath), { recursive: true });
@@ -342,60 +312,46 @@ function ensureOutputDirectory(outputFilePath) {
 
 /**
  * Generate a single banner image.
- *
- * @param {object} options - Banner generation options.
- * @param {string} options.inputPath - Template file path.
- * @param {string} options.outputPath - Output file path.
- * @param {string} options.title - Repo title.
- * @param {string} options.subtitle - Subtitle text.
- * @param {string} options.textColor - Title color.
- * @param {string} options.subtitleColor - Subtitle color.
- * @param {{ mimeType: string, format: string, base64: string }} options.brandFont - Embedded font payload.
- * @returns {Promise<void>} Promise that resolves when the file is written.
  */
-async function generateBanner({
-  inputPath,
-  outputPath,
-  title,
-  subtitle,
-  textColor,
-  subtitleColor,
-  brandFont
-}) {
-  ensureOutputDirectory(outputPath);
+async function generateBanner(config, { title, subtitle, brandFont }) {
+  ensureOutputDirectory(config.outputPath);
 
-  const image = sharp(inputPath);
+  const image = sharp(config.inputPath);
   const metadata = await image.metadata();
-
   if (!metadata.width || !metadata.height) {
-    throw new Error(`Unable to determine image size for: ${inputPath}`);
+    throw new Error(`Unable to determine image size for: ${config.inputPath}`);
   }
 
   const overlay = buildSvgOverlay({
     title,
     subtitle,
-    textColor,
-    subtitleColor,
+    textColor: config.textColor,
+    subtitleColor: config.subtitleColor,
     width: metadata.width,
     height: metadata.height,
-    brandFont
+    brandFont,
+    titleX: config.titleX,
+    titleY: config.titleY,
+    maxTextWidth: config.maxTextWidth,
+    maxLines: config.maxLines,
+    titleFontSize: config.titleFontSize,
+    subtitleFontSize: config.subtitleFontSize,
+    lineHeight: config.lineHeight,
   });
 
   await image
     .composite([{ input: overlay, top: 0, left: 0 }])
     .png()
-    .toFile(outputPath);
+    .toFile(config.outputPath);
 }
 
 /**
- * Validate that required template files exist.
- *
- * @returns {void}
+ * Validate that required template and font files exist.
  */
 function validateInputs() {
-  for (const inputPath of Object.values(templatePaths)) {
-    if (!fs.existsSync(inputPath)) {
-      throw new Error(`Missing template file: ${inputPath}`);
+  for (const config of bannerConfigs) {
+    if (!fs.existsSync(config.inputPath)) {
+      throw new Error(`Missing template file: ${config.inputPath}`);
     }
   }
 
@@ -408,8 +364,6 @@ function validateInputs() {
 
 /**
  * Main execution entry point.
- *
- * @returns {Promise<void>} Promise that resolves when generation completes.
  */
 async function main() {
   validateInputs();
@@ -418,28 +372,12 @@ async function main() {
   const repoTitle = formatRepoTitle(repoSlug);
   const subtitle = 'GITHUB REPOSITORY';
   const brandFont = getEmbeddedFont();
-  
-  await generateBanner({
-    inputPath: templatePaths.light,
-    outputPath: outputPaths.light,
-    title: repoTitle,
-    subtitle,
-    textColor: '#1E447C',
-    subtitleColor: '#1E447C',
-    brandFont
-  });
 
-  await generateBanner({
-    inputPath: templatePaths.dark,
-    outputPath: outputPaths.dark,
-    title: repoTitle,
-    subtitle,
-    textColor: '#F3F2ED',
-    subtitleColor: '#F3F2ED',
-    brandFont
-  });
+  for (const config of bannerConfigs) {
+    await generateBanner(config, { title: repoTitle, subtitle, brandFont });
+  }
 
-  process.stdout.write(`Generated README banners for: ${repoTitle}\n`);
+  process.stdout.write(`Generated ${bannerConfigs.length} banners for: ${repoTitle}\n`);
 }
 
 main().catch((error) => {
