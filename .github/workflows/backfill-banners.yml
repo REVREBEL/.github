@@ -30,11 +30,11 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.REVREBEL_GITHUB_CLIENT_ID }}
+          client-id: ${{ vars.REVREBEL_GITHUB_CLIENT_ID }}
           private-key: ${{ secrets.REVREBEL_GITHUB_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           permission-contents: write
-
+          
       - name: Run backfill
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
