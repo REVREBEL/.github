@@ -1,5 +1,4 @@
 ${{ secrets.REVREBEL_GITHUB_APP_ID }}
-
 name: Backfill Repo Banners (One-Time)
 
 on:
