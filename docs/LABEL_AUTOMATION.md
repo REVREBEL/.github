@@ -23,7 +23,6 @@ Never commit the private key. Installing the App alone does not supply the Actio
 - Disabled, archived, and Issues-disabled repositories are skipped.
 - Existing unrelated labels are preserved. API errors fail the job with a per-repository report.
 
-Start with manual dry-run, then apply to REVREBEL/linear-agents, then the entire installation.
 
 ## PR labels
 
