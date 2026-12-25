@@ -6,10 +6,10 @@ import path from "node:path";
 import { createGitHubClient, listInstallationRepos } from "./sync-labels.mjs";
 
 const BANNER_FILES = [
-  "revrebel-readme-banner_dark.jpg",
-  "revrebel-readme-banner-light.jpg",
-  "revrebel-social-banner_dark.jpg",
-  "revrebel-social-banner_light.jpg",
+  "revrebel-readme-banner_dark.png",
+  "revrebel-readme-banner-light.png",
+  "revrebel-social-banner_dark.png",
+  "revrebel-social-banner_light.png",
 ];
 
 async function main() {
