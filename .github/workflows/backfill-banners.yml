@@ -30,7 +30,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.REVREBEL_GITHUB_APP_ID }}
+          app-id: ${{ secrets.REVREBEL_GITHUB_CLIENT_ID }}
           private-key: ${{ secrets.REVREBEL_GITHUB_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           permission-contents: write
