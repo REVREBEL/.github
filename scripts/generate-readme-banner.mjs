@@ -113,12 +113,27 @@ const bannerConfigs = [
 const averageCharWidthFactor = 0.46;
 
 /**
+ * Known brand and acronym casing overrides.
+ */
+const WORD_OVERRIDES = {
+  revrebel: 'REVREBEL',
+  mcp: 'MCP',
+  api: 'API',
+  cli: 'CLI',
+  ui: 'UI',
+  ux: 'UX',
+  ai: 'AI',
+  llm: 'LLM',
+  oauth: 'OAuth',
+  github: 'GitHub',
+  typescript: 'TypeScript',
+  javascript: 'JavaScript',
+  webflow: 'Webflow',
+  cloudflare: 'Cloudflare',
+};
+
+/**
  * Get the repository slug from environment variables.
- *
- * Priority:
- * 1. REPO_NAME
- * 2. GITHUB_REPOSITORY (owner/repo)
- * 3. current folder name
  *
  * @returns {string} Repository slug.
  */
@@ -138,22 +153,47 @@ function getRepoSlug() {
 }
 
 /**
- * Convert a slug-like repository name into an uppercase display title.
+ * Convert a slug-like repository name into a clean Title Case display title.
  *
  * Examples:
- * - revrebel-metrics-database -> REVREBEL METRICS DATABASE
- * - hotel_triton_style -> HOTEL TRITON STYLE
+ * - portotofino-templates -> Portotofino Templates
+ * - Webflow-Metrics -> Webflow Metrics
+ * - TypeScriptGuestBridge -> TypeScript Guest Bridge
+ * - cloudflare-mcp-google-auth -> Cloudflare MCP Google Auth
  *
  * @param {string} repoSlug - Repository slug.
- * @returns {string} Human-friendly uppercase title.
+ * @returns {string} Human-friendly display title.
  */
 function formatRepoTitle(repoSlug) {
-  const normalized = repoSlug
+  const preProtected = repoSlug
     .trim()
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ');
+    .replace(/typescript/gi, ' TypeScript ')
+    .replace(/javascript/gi, ' JavaScript ')
+    .replace(/github/gi, ' GitHub ')
+    .replace(/webflow/gi, ' Webflow ');
 
-  return normalized.toUpperCase();
+  const spaced = preProtected
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[._-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!spaced) return repoSlug;
+
+  return spaced
+    .split(' ')
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (WORD_OVERRIDES[lower]) {
+        return WORD_OVERRIDES[lower];
+      }
+      if (/^[A-Z0-9]{2,5}$/.test(word)) {
+        return word;
+      }
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(' ');
 }
 
 /**
@@ -369,7 +409,7 @@ async function main() {
   validateInputs();
 
   const repoSlug = getRepoSlug();
-  const repoTitle = formatRepoTitle(repoSlug);
+  const repoTitle = formatRepoTitle(repoSlug).toUpperCase();
   const subtitle = 'GITHUB REPOSITORY';
   const brandFont = getEmbeddedFont();
 
