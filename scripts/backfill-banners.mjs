@@ -12,10 +12,111 @@ const BANNER_FILES = [
   "revrebel-social-banner_light.png",
 ];
 
+const PR_BRANCH = "chore/backfill-repo-banners";
+const PR_TITLE = "chore: update REVREBEL repository banners";
+
+function isProtectedBranchError(err) {
+  const msg = String(err?.message || "").toLowerCase();
+  return (
+    (msg.includes("http 409") || msg.includes("http 403") || msg.includes("http 422")) &&
+    (msg.includes("pull request") ||
+      msg.includes("protected branch") ||
+      msg.includes("rules") ||
+      msg.includes("gh006") ||
+      msg.includes("gh013"))
+  );
+}
+
+async function getExistingSha(request, fullName, repoPath, branch) {
+  try {
+    const existing = await request(
+      `/repos/${fullName}/contents/${repoPath}?ref=${encodeURIComponent(branch)}`
+    );
+    return existing?.sha;
+  } catch (err) {
+    if (String(err?.message || "").includes("HTTP 404")) {
+      return undefined;
+    }
+    throw err;
+  }
+}
+
+async function uploadBannersToBranch(request, fullName, branch, tmpDir) {
+  for (const file of BANNER_FILES) {
+    const repoPath = `assets/${file}`;
+    const sha = await getExistingSha(request, fullName, repoPath, branch);
+    const content = (await readFile(path.join(tmpDir, file))).toString("base64");
+
+    await request(`/repos/${fullName}/contents/${repoPath}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        message: `chore: add repo banner ${file}`,
+        content,
+        ...(sha ? { sha } : {}),
+        branch,
+      }),
+    });
+    console.log(`[OK] ${fullName} (${branch}): ${repoPath}`);
+  }
+}
+
+async function ensurePrBranch(request, fullName, defaultBranch) {
+  const baseRef = await request(
+    `/repos/${fullName}/git/ref/heads/${encodeURIComponent(defaultBranch)}`
+  );
+  const baseSha = baseRef.object.sha;
+
+  try {
+    await request(`/repos/${fullName}/git/refs`, {
+      method: "POST",
+      body: JSON.stringify({
+        ref: `refs/heads/${PR_BRANCH}`,
+        sha: baseSha,
+      }),
+    });
+  } catch (err) {
+    if (String(err?.message || "").includes("HTTP 422")) {
+      await request(
+        `/repos/${fullName}/git/refs/heads/${encodeURIComponent(PR_BRANCH)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            sha: baseSha,
+            force: true,
+          }),
+        }
+      );
+    } else {
+      throw err;
+    }
+  }
+}
+
+async function openOrReusePullRequest(request, ownerName, fullName, defaultBranch) {
+  const existing = await request(
+    `/repos/${fullName}/pulls?state=open&head=${encodeURIComponent(`${ownerName}:${PR_BRANCH}`)}&base=${encodeURIComponent(defaultBranch)}`
+  );
+  if (Array.isArray(existing) && existing.length > 0) {
+    return existing[0].html_url;
+  }
+
+  const pr = await request(`/repos/${fullName}/pulls`, {
+    method: "POST",
+    body: JSON.stringify({
+      title: PR_TITLE,
+      head: PR_BRANCH,
+      base: defaultBranch,
+      body: "Automated backfill of REVREBEL README and social banners (`assets/revrebel-*-banner*.png`).",
+    }),
+  });
+  return pr.html_url;
+}
+
 async function main() {
   const dryRun = !process.argv.includes("--apply");
-  const owner = (process.env.GITHUB_REPOSITORY_OWNER || "REVREBEL").toLowerCase();
-  const only = process.env.TARGET_REPOSITORY?.trim();
+  const ownerRaw = process.env.GITHUB_REPOSITORY_OWNER || "REVREBEL";
+  const owner = ownerRaw.toLowerCase();
+  const only = process.env.TARGET_REPOSITORY?.trim().toLowerCase();
   const request = createGitHubClient(process.env.GH_TOKEN);
 
   const repos = (await listInstallationRepos(request)).filter(
@@ -24,58 +125,5 @@ async function main() {
       !r.archived &&
       !r.disabled &&
       r.name !== ".github" &&
-      (!only || r.full_name.toLowerCase() === only.toLowerCase())
-  );
-
-  console.log(`Backfilling banners for ${repos.length} repo(s); dry-run=${dryRun}`);
-
-  for (const repo of repos) {
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "banners-"));
-    try {
-      execFileSync("node", ["scripts/generate-readme-banner.mjs"], {
-        env: {
-          ...process.env,
-          REPO_NAME: repo.name,
-          ASSETS_DIR: path.resolve("assets"),
-          OUT_DIR: tmpDir,
-        },
-        stdio: "inherit",
-      });
-
-      for (const file of BANNER_FILES) {
-        const repoPath = `assets/${file}`;
-        let sha;
-        try {
-          const existing = await request(`/repos/${repo.full_name}/contents/${repoPath}`);
-          sha = existing?.sha;
-        } catch {
-          // File doesn't exist yet — we'll create it
-        }
-
-        if (dryRun) {
-          console.log(`[DRY-RUN] ${repo.full_name}: ${repoPath} (${sha ? "update" : "create"})`);
-          continue;
-        }
-
-        const content = (await readFile(path.join(tmpDir, file))).toString("base64");
-        await request(`/repos/${repo.full_name}/contents/${repoPath}`, {
-          method: "PUT",
-          body: JSON.stringify({
-            message: `chore: add repo banner ${file}`,
-            content,
-            ...(sha ? { sha } : {}),
-            branch: repo.default_branch,
-          }),
-        });
-        console.log(`[OK] ${repo.full_name}: ${repoPath}`);
-      }
-    } finally {
-      await rm(tmpDir, { recursive: true, force: true });
-    }
-  }
-}
-
-main().catch((err) => {
-  console.error(err);
-  process.exitCode = 1;
-});
+      (!only ||
+        r.full_name.toLowerCase() === only
