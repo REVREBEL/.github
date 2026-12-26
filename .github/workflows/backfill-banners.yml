@@ -22,15 +22,14 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install sharp and Khand Bold font
+      - name: Install sharp, opentype.js, and Khand Bold font
         run: |
-          npm install --no-save sharp
-          sudo mkdir -p /usr/share/fonts/truetype/khand
-          sudo curl -fsSL --retry 3 \
-            "https://cdn.jsdelivr.net/gh/REVREBEL/fonts@main/khand/khand-bold.svg" \
-            -o /usr/share/fonts/truetype/khand/khand-bold.svg
-          sudo fc-cache -fv /usr/share/fonts/truetype/khand
-          file /usr/share/fonts/truetype/khand/khand-bold.svg
+          npm install --no-save sharp opentype.js
+          mkdir -p /tmp/khand
+          curl -fsSL --retry 3 \
+            "https://cdn.jsdelivr.net/gh/REVREBEL/fonts@8bf58853/khand/khand-bold.ttf" \
+            -o /tmp/khand/khand-bold.ttf
+          file /tmp/khand/khand-bold.ttf
           fc-list : family style file | grep -i khand || true
 
       - name: Mint installation token
@@ -48,7 +47,7 @@ jobs:
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
           TARGET_REPOSITORY: ${{ inputs.repository }}
           APPLY_REQUESTED: ${{ inputs.apply }}
-          KHAND_SVG_PATH: /usr/share/fonts/truetype/khand/khand-bold.svg
+          KHAND_FONT_PATH: /tmp/khand/khand-bold.ttf
         run: |
           if [[ "$APPLY_REQUESTED" == "true" ]]; then
             node scripts/backfill-banners.mjs --apply
