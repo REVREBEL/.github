@@ -23,8 +23,13 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install sharp
-        run: npm install --no-save sharp
+      - name: Install sharp and Khand Bold font
+        run: |
+          npm install --no-save sharp
+          sudo mkdir -p /usr/share/fonts/truetype/khand
+          sudo curl -fsSL https://raw.githubusercontent.com/google/fonts/main/ofl/khand/Khand-Bold.ttf \
+            -o /usr/share/fonts/truetype/khand/Khand-Bold.ttf
+          sudo fc-cache -fv /usr/share/fonts/truetype/khand
 
       - name: Mint installation token
         id: app-token
