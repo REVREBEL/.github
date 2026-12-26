@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       repository:
-        description: "Optional single repo to target (e.g. REVREBEL/Metrics-Dataform or Metrics-Dataform). Leave blank for all repos."
+        description: "Optional single repo to target (e.g. REVREBEL/{REPO_NAME}. Leave blank for all repos."
         required: false
         type: string
       apply:
@@ -39,7 +39,7 @@ jobs:
           APPLY_REQUESTED: ${{ inputs.apply }}
         run: |
           if [[ "$APPLY_REQUESTED" == "true" ]]; then
-            node scripts/sync-readmes.mjs --apply
+            node scripts/sync-readme.mjs --apply
           else
-            node scripts/sync-readmes.mjs
+            node scripts/sync-readme.mjs
           fi
