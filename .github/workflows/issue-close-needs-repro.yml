@@ -8,7 +8,6 @@ on:
 permissions:
   contents: read
   issues: write
-  metadata: read
 
 jobs:
   close-issues:
@@ -19,6 +18,6 @@ jobs:
         with:
           actions: close-issues
           token: ${{ secrets.GITHUB_TOKEN }}
-          labels: status: needs reproduction
+          labels: 'status: needs reproduction'
           inactive-day: 7
           close-reason: not_planned
