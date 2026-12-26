@@ -19,5 +19,4 @@ jobs:
           BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LABEL: "type: documentation"
-          COMMENT_MARKER: "@todo"
+          IDENTIFIERS: '[{"name": "TODO", "labels": ["type: documentation"]}, {"name": "@todo", "labels": ["type: documentation"]}]'
