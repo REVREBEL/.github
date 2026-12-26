@@ -3,7 +3,7 @@ name: Sync Banners
 on:
   workflow_dispatch:
     inputs:
-    repository:
+      repository:
         description: "Optional single repo to target (e.g. REVREBEL/{REPO_NAME}. Leave blank for all repos."
         required: false
         type: string
@@ -12,7 +12,6 @@ on:
         required: false
         default: false
         type: boolean
-
 
 jobs:
   backfill:
