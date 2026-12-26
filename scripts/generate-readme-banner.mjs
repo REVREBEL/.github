@@ -245,7 +245,7 @@ async function main() {
 
   const repoSlug = getRepoSlug();
   const repoTitle = formatRepoTitle(repoSlug);
-  const subtitle = 'GITHUB REPOSITORY';
+  const subtitle = '';
 
   for (const config of bannerConfigs) {
     await generateBanner(config, { title: repoTitle, subtitle });
