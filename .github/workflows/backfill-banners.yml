@@ -1,17 +1,18 @@
-name: Backfill Repo Banners (One-Time)
+name: Sync Repo Banners
 
 on:
   workflow_dispatch:
     inputs:
-      apply:
-        description: "Apply changes (unchecked: dry-run only)"
-        required: false
-        type: boolean
-        default: false
-      repository:
+    repository:
         description: "Optional single repo to target (e.g. REVREBEL/{REPO_NAME}. Leave blank for all repos."
         required: false
         type: string
+      apply:
+        description: "Apply changes (uncheck for dry-run)"
+        required: false
+        default: false
+        type: boolean
+
 
 jobs:
   backfill:
