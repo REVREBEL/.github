@@ -134,13 +134,6 @@ async function main() {
 
   const summary = { direct: [], pr: [], skipped: [], failed: [], dryRun: [] };
 
-  for (const repo of repos) {
-    if (repo.size === 0) {
-      console.log(`[SKIP] ${repo.full_name}: empty repository (no commits)`);
-      summary.skipped.push(`${repo.full_name} (empty)`);
-      continue;
-    }
-
     const defaultBranch = repo.default_branch || "main";
     const tmpDir = await mkdtemp(path.join(os.tmpdir(), "banners-"));
 
