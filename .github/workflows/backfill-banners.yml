@@ -31,7 +31,9 @@ jobs:
             "https://cdn.jsdelivr.net/gh/REVREBEL/fonts@main/khand/khand-bold.ttf" \
             -o /usr/share/fonts/truetype/khand/khand-bold.ttf
           sudo fc-cache -fv /usr/share/fonts/truetype/khand
-
+          file /usr/share/fonts/truetype/khand/khand-bold.ttf
+          fc-list : family style file | grep -i khand || true
+      
       - name: Mint installation token
         id: app-token
         uses: actions/create-github-app-token@v3
