@@ -5,13 +5,21 @@ import os from "node:os";
 import path from "node:path";
 import { createGitHubClient, listInstallationRepos } from "./sync-labels.mjs";
 
-const BANNER_FILES = [
-  "revrebel-readme-banner_dark.png",
-  "revrebel-readme-banner-light.png",
-  "revrebel-social-banner_dark.png",
-  "revrebel-social-banner_light.png",
+const BANNER_BASES = [
+  "revrebel-readme-banner_dark",
+  "revrebel-readme-banner-light",
+  "revrebel-social-banner_dark",
+  "revrebel-social-banner_light",
 ];
 
+// Files uploaded to .github/assets/
+const BANNER_FILES = BANNER_BASES.map((base) => `${base}.png`);
+
+// Both .png and .jpg cleaned up from stray root assets/
+const LEGACY_FILES = BANNER_BASES.flatMap((base) => [`${base}.png`, `${base}.jpg`]);
+
+const TARGET_DIR = ".github/assets";
+const LEGACY_DIR = "assets";
 const PR_BRANCH = "chore/backfill-repo-banners";
 const PR_TITLE = "chore: update REVREBEL repository banners";
 
@@ -48,21 +56,39 @@ async function getExistingSha(request, fullName, repoPath, branch) {
 }
 
 async function uploadBannersToBranch(request, fullName, branch, tmpDir) {
+  // 1. Write banners into .github/assets/
   for (const file of BANNER_FILES) {
-    const repoPath = `assets/${file}`;
+    const repoPath = `${TARGET_DIR}/${file}`;
     const sha = await getExistingSha(request, fullName, repoPath, branch);
     const content = (await readFile(path.join(tmpDir, file))).toString("base64");
 
     await request(`/repos/${fullName}/contents/${repoPath}`, {
       method: "PUT",
       body: JSON.stringify({
-        message: `chore: add repo banner ${file}`,
+        message: `chore: add repo banner ${repoPath}`,
         content,
         ...(sha ? { sha } : {}),
         branch,
       }),
     });
     console.log(`[OK] ${fullName} (${branch}): ${repoPath}`);
+  }
+
+  // 2. Clean up stray top-level assets/*.png AND assets/*.jpg
+  for (const file of LEGACY_FILES) {
+    const legacyPath = `${LEGACY_DIR}/${file}`;
+    const legacySha = await getExistingSha(request, fullName, legacyPath, branch);
+    if (!legacySha) continue;
+
+    await request(`/repos/${fullName}/contents/${legacyPath}`, {
+      method: "DELETE",
+      body: JSON.stringify({
+        message: `chore: remove misplaced ${legacyPath} (moved to ${TARGET_DIR}/)`,
+        sha: legacySha,
+        branch,
+      }),
+    });
+    console.log(`[CLEANUP] ${fullName} (${branch}): deleted ${legacyPath}`);
   }
 }
 
@@ -112,7 +138,7 @@ async function openOrReusePullRequest(request, ownerName, fullName, defaultBranc
       title: PR_TITLE,
       head: PR_BRANCH,
       base: defaultBranch,
-      body: "Automated backfill of REVREBEL README and social banners (`assets/revrebel-*-banner*.png`).",
+      body: "Automated backfill of REVREBEL README and social banners (`.github/assets/revrebel-*-banner*`).",
     }),
   });
   return pr.html_url;
@@ -157,11 +183,18 @@ async function main() {
 
       if (dryRun) {
         for (const file of BANNER_FILES) {
-          const repoPath = `assets/${file}`;
+          const repoPath = `${TARGET_DIR}/${file}`;
           const sha = await getExistingSha(request, repo.full_name, repoPath, defaultBranch);
           console.log(
             `[DRY-RUN] ${repo.full_name}: ${repoPath} (${sha ? "update" : "create"})`
           );
+        }
+        for (const file of LEGACY_FILES) {
+          const legacyPath = `${LEGACY_DIR}/${file}`;
+          const legacySha = await getExistingSha(request, repo.full_name, legacyPath, defaultBranch);
+          if (legacySha) {
+            console.log(`[DRY-RUN] ${repo.full_name}: ${legacyPath} (delete misplaced file)`);
+          }
         }
         summary.dryRun.push(repo.full_name);
         continue;
