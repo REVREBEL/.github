@@ -90,3 +90,4 @@ In any repo → **Actions → New workflow** → pick “Node CI (pnpm)”, “R
     </tr>
   </tbody>
 </table>
+<a href="https://revrebel.io" target="_blank"><img src="https://raw.githubusercontent.com/REVREBEL/.github/main/assets/icons/website-badge.svg" alt="Website" height="40" align="right" /></a>
