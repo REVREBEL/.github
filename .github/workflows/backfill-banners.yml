@@ -28,10 +28,10 @@ jobs:
           npm install --no-save sharp
           sudo mkdir -p /usr/share/fonts/truetype/khand
           sudo curl -fsSL --retry 3 \
-            "https://cdn.jsdelivr.net/gh/REVREBEL/fonts@main/khand/khand-bold.ttf" \
-            -o /usr/share/fonts/truetype/khand/khand-bold.ttf
+            "https://cdn.jsdelivr.net/gh/REVREBEL/fonts@main/khand/khand-bold.svg" \
+            -o /usr/share/fonts/truetype/khand/khand-bold.svg
           sudo fc-cache -fv /usr/share/fonts/truetype/khand
-          file /usr/share/fonts/truetype/khand/khand-bold.ttf
+          file /usr/share/fonts/truetype/khand/khand-bold.svg
           fc-list : family style file | grep -i khand || true
       
       - name: Mint installation token
