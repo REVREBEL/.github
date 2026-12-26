@@ -9,7 +9,7 @@ on:
         type: boolean
         default: false
       repository:
-        description: "Optional full repo name, e.g. REVREBEL/my-repo; empty = all repos"
+        description: "Optional single repo to target (e.g. REVREBEL/{REPO_NAME}. Leave blank for all repos."
         required: false
         type: string
 
