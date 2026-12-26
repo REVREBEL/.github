@@ -1,4 +1,4 @@
-// scripts/backfill-banners.mjs
+// scripts/sync-banners.mjs
 import { execFileSync } from "node:child_process";
 import { readFile, rm, mkdtemp } from "node:fs/promises";
 import os from "node:os";
@@ -45,7 +45,7 @@ const MIRRORED_ASSETS = [
 
 const TARGET_DIR = ".github/assets";
 const LEGACY_DIR = "assets";
-const PR_BRANCH = "chore/backfill-repo-banners";
+const PR_BRANCH = "chore/sync-repo-banners";
 const PR_TITLE = "chore: update REVREBEL repository banners and assets";
 
 function isProtectedBranchError(err) {
@@ -202,7 +202,7 @@ async function openOrReusePullRequest(request, ownerName, fullName, defaultBranc
       title: PR_TITLE,
       head: PR_BRANCH,
       base: defaultBranch,
-      body: "Automated backfill of REVREBEL banners, footer assets, icons, templates, and `scripts/generate-readme-banner.mjs`.",
+      body: "Automated Sync for REVREBEL banners, footer assets, icons, templates, and `scripts/generate-readme-banner.mjs`.",
     }),
   });
   return pr.html_url;
@@ -229,7 +229,7 @@ async function main() {
         r.name.toLowerCase() === only)
   );
 
-  console.log(`Backfilling banners & assets for ${repos.length} repo(s); dry-run=${dryRun}`);
+  console.log(`Syncing banners & assets for ${repos.length} repo(s); dry-run=${dryRun}`);
 
   const summary = { direct: [], pr: [], skipped: [], failed: [], dryRun: [] };
 
@@ -311,7 +311,7 @@ async function main() {
     }
   }
 
-  console.log("\n=== Backfill Summary ===");
+  console.log("\n=== Sync Summary ===");
   if (dryRun) console.log(`Dry-run repos:  ${summary.dryRun.length}`);
   console.log(`Direct commits: ${summary.direct.length}`);
   console.log(`Pull requests:  ${summary.pr.length}`);
