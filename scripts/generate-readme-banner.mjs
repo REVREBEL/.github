@@ -26,8 +26,8 @@ const bannerConfigs = [
     name: 'README Light',
     inputPath: resolveTemplate('readme-banner_light'),
     outputPath: path.join(outDir, 'revrebel-readme-banner-light.png'),
-    textColor: '#1E447C',
-    subtitleColor: '#1E447C',
+    textColor: '#163666',
+    subtitleColor: '#163666',
     titleX: 72,
     bottomAnchorY: 455, // Y position of the subtitle baseline
     maxTextWidth: 880,
@@ -40,8 +40,8 @@ const bannerConfigs = [
     name: 'README Dark',
     inputPath: resolveTemplate('readme-banner_dark'),
     outputPath: path.join(outDir, 'revrebel-readme-banner_dark.png'),
-    textColor: '#F3F2ED',
-    subtitleColor: '#F3F2ED',
+    textColor: '#163666',
+    subtitleColor: '#163666',
     titleX: 72,
     bottomAnchorY: 455,
     maxTextWidth: 880,
@@ -54,8 +54,8 @@ const bannerConfigs = [
     name: 'Social Light',
     inputPath: resolveTemplate('social-banner_light'),
     outputPath: path.join(outDir, 'revrebel-social-banner_light.png'),
-    textColor: '#1E447C',
-    subtitleColor: '#1E447C',
+    textColor: '#FAFAFA',
+    subtitleColor: '#FAFAFA',
     titleX: 108,
     bottomAnchorY: 388,
     maxTextWidth: 590,
@@ -68,8 +68,8 @@ const bannerConfigs = [
     name: 'Social Dark',
     inputPath: resolveTemplate('social-banner_dark'),
     outputPath: path.join(outDir, 'revrebel-social-banner_dark.png'),
-    textColor: '#F3F2ED',
-    subtitleColor: '#F3F2ED',
+    textColor: '#FAFAFA',
+    subtitleColor: '#FAFAFA',
     titleX: 108,
     bottomAnchorY: 388,
     maxTextWidth: 590,
@@ -190,11 +190,11 @@ function buildSvgOverlay({
   const titleSvg = layout.lines
     .map((line, index) => {
       const y = firstTitleLineY + index * layout.lineHeight;
-      return `<text x="${titleX}" y="${y}" font-family="Khand, sans-serif" font-size="${layout.fontSize}" font-weight="700" letter-spacing="1" fill="${textColor}">${escapeXml(line)}</text>`;
+      return `<text x="${titleX}" y="${y}" font-family="Khand, sans-serif" font-size="${layout.fontSize}" font-weight="700" letter-spacing="0" fill="${textColor}">${escapeXml(line)}</text>`;
     })
     .join('\n');
 
-  const subtitleSvg = `<text x="${titleX}" y="${bottomAnchorY}" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="${subtitleFontSize}" font-weight="700" letter-spacing="2.5" fill="${subtitleColor}">${escapeXml(subtitle)}</text>`;
+  const subtitleSvg = `<text x="${titleX}" y="${bottomAnchorY}" font-family="Khand, sans-serif" font-size="${subtitleFontSize}" font-weight="700" letter-spacing="0" fill="${subtitleColor}">${escapeXml(subtitle)}</text>`;
 
   const svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
     ${titleSvg}
