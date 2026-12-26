@@ -180,8 +180,8 @@ async function main() {
         },
         stdio: "inherit",
       });
-
-      if (dryRun) {
+      
+     if (dryRun) {
         for (const file of BANNER_FILES) {
           const repoPath = `${TARGET_DIR}/${file}`;
           const sha = await getExistingSha(request, repo.full_name, repoPath, defaultBranch);
