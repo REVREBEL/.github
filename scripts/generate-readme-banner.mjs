@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import opentype from 'opentype.js';
 import sharp from 'sharp';
 
 const repoRoot = process.cwd();
@@ -29,7 +30,7 @@ const bannerConfigs = [
     textColor: '#163666',
     subtitleColor: '#163666',
     titleX: 72,
-    bottomAnchorY: 455, // Y position of the subtitle baseline
+    bottomAnchorY: 455,
     maxTextWidth: 880,
     maxLines: 2,
     titleFontSize: 76,
@@ -80,9 +81,6 @@ const bannerConfigs = [
   },
 ];
 
-// Condensed Khand Bold uppercase average glyph width (~0.45em + letter-spacing)
-const CHAR_WIDTH_FACTOR = 0.47;
-
 function getRepoSlug() {
   const explicitRepoName = process.env.REPO_NAME?.trim();
   if (explicitRepoName) return explicitRepoName;
@@ -112,24 +110,11 @@ function formatRepoTitle(repoSlug) {
   return (spaced || repoSlug).toUpperCase();
 }
 
-function escapeXml(value) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+function measureWidth(font, text, fontSize) {
+  return font.getAdvanceWidth(text, fontSize);
 }
 
-function estimateWidth(text, fontSize) {
-  return text.length * fontSize * CHAR_WIDTH_FACTOR;
-}
-
-/**
- * Clean, bug-free word wrapper that NEVER duplicates words
- * and shrinks font size slightly if a long repo name still exceeds maxWidthPx.
- */
-function layoutTitle(title, baseFontSize, baseLineHeight, maxWidthPx, maxLines) {
+function layoutTitle(font, title, baseFontSize, baseLineHeight, maxWidthPx, maxLines) {
   const words = title.split(/\s+/).filter(Boolean);
 
   for (let fontSize = baseFontSize; fontSize >= 44; fontSize -= 4) {
@@ -138,7 +123,7 @@ function layoutTitle(title, baseFontSize, baseLineHeight, maxWidthPx, maxLines) 
 
     for (const word of words) {
       const next = current ? `${current} ${word}` : word;
-      if (!current || estimateWidth(next, fontSize) <= maxWidthPx) {
+      if (!current || measureWidth(font, next, fontSize) <= maxWidthPx) {
         current = next;
       } else {
         lines.push(current);
@@ -147,7 +132,7 @@ function layoutTitle(title, baseFontSize, baseLineHeight, maxWidthPx, maxLines) 
     }
     if (current) lines.push(current);
 
-    const allFitWidth = lines.every((line) => estimateWidth(line, fontSize) <= maxWidthPx);
+    const allFitWidth = lines.every((line) => measureWidth(font, line, fontSize) <= maxWidthPx);
     if (lines.length <= maxLines && allFitWidth) {
       const scale = fontSize / baseFontSize;
       return {
@@ -158,7 +143,6 @@ function layoutTitle(title, baseFontSize, baseLineHeight, maxWidthPx, maxLines) 
     }
   }
 
-  // Hard fallback if someone creates an ultra-long repo slug
   const mid = Math.ceil(words.length / 2);
   return {
     lines: [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].filter(Boolean),
@@ -168,6 +152,7 @@ function layoutTitle(title, baseFontSize, baseLineHeight, maxWidthPx, maxLines) 
 }
 
 function buildSvgOverlay({
+  font,
   title,
   subtitle,
   textColor,
@@ -182,19 +167,22 @@ function buildSvgOverlay({
   subtitleFontSize,
   lineHeight,
 }) {
-  const layout = layoutTitle(title, titleFontSize, lineHeight, maxTextWidth, maxLines);
-  const subtitleGap = 36;
+  const layout = layoutTitle(font, title, titleFontSize, lineHeight, maxTextWidth, maxLines);
+  const subtitleGap = subtitle ? 36 : 0;
   const lastTitleLineY = bottomAnchorY - subtitleGap;
   const firstTitleLineY = lastTitleLineY - (layout.lines.length - 1) * layout.lineHeight;
 
   const titleSvg = layout.lines
     .map((line, index) => {
       const y = firstTitleLineY + index * layout.lineHeight;
-      return `<text x="${titleX}" y="${y}" font-family="Khand, sans-serif" font-size="${layout.fontSize}" font-weight="700" letter-spacing="0" fill="${textColor}">${escapeXml(line)}</text>`;
+      const d = font.getPath(line, titleX, y, layout.fontSize).toPathData(2);
+      return `<path d="${d}" fill="${textColor}" />`;
     })
     .join('\n');
 
-  const subtitleSvg = `<text x="${titleX}" y="${bottomAnchorY}" font-family="Khand, sans-serif" font-size="${subtitleFontSize}" font-weight="700" letter-spacing="0" fill="${subtitleColor}">${escapeXml(subtitle)}</text>`;
+  const subtitleSvg = subtitle
+    ? `<path d="${font.getPath(subtitle, titleX, bottomAnchorY, subtitleFontSize, { letterSpacing: 0.08 }).toPathData(2)}" fill="${subtitleColor}" />`
+    : '';
 
   const svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
     ${titleSvg}
@@ -204,7 +192,7 @@ function buildSvgOverlay({
   return Buffer.from(svg);
 }
 
-async function generateBanner(config, { title, subtitle }) {
+async function generateBanner(config, { font, title, subtitle }) {
   fs.mkdirSync(path.dirname(config.outputPath), { recursive: true });
 
   const image = sharp(config.inputPath);
@@ -214,6 +202,7 @@ async function generateBanner(config, { title, subtitle }) {
   }
 
   const overlay = buildSvgOverlay({
+    font,
     title,
     subtitle,
     textColor: config.textColor,
@@ -243,15 +232,24 @@ async function main() {
     }
   }
 
+  const fontPath = process.env.KHAND_FONT_PATH || path.join(assetsDir, 'fonts/khand-bold.ttf');
+  if (!fs.existsSync(fontPath)) {
+    throw new Error(`Missing Khand Bold font file: ${fontPath}`);
+  }
+
+  const font = opentype.loadSync(fontPath);
+  const fontName = font.names.fullName?.en || font.names.fontFamily?.en || path.basename(fontPath);
+  process.stdout.write(`Loaded font: ${fontName} (${fontPath})\n`);
+
   const repoSlug = getRepoSlug();
   const repoTitle = formatRepoTitle(repoSlug);
   const subtitle = '';
 
   for (const config of bannerConfigs) {
-    await generateBanner(config, { title: repoTitle, subtitle });
+    await generateBanner(config, { font, title: repoTitle, subtitle });
   }
 
-  process.stdout.write(`Generated ${bannerConfigs.length} banners for: ${repoTitle}\n`);
+  process.stdout.write(`Generated ${bannerConfigs.length * 2} banners for: ${repoTitle}\n`);
 }
 
 main().catch((error) => {
