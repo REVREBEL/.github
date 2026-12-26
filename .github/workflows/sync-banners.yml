@@ -14,7 +14,7 @@ on:
         type: boolean
 
 jobs:
-  backfill:
+  sync-banners:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +41,7 @@ jobs:
           owner: ${{ github.repository_owner }}
           permission-contents: write
 
-      - name: Run backfill
+      - name: Run sync-banners
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
@@ -50,7 +50,7 @@ jobs:
           KHAND_FONT_PATH: /tmp/khand/khand-bold.ttf
         run: |
           if [[ "$APPLY_REQUESTED" == "true" ]]; then
-            node scripts/backfill-banners.mjs --apply
+            node scripts/sync-banners.mjs --apply
           else
-            node scripts/backfill-banners.mjs
+            node scripts/sync-banners.mjs
           fi
