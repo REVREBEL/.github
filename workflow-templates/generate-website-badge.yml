@@ -1,0 +1,41 @@
+name: Generate Website Badge
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install opentype.js and Khand Bold font
+        run: |
+          npm install --no-save opentype.js
+          mkdir -p /tmp/khand
+          curl -fsSL --retry 3 \
+            "https://cdn.jsdelivr.net/gh/REVREBEL/fonts@8bf58853/khand/khand-bold.ttf" \
+            -o /tmp/khand/khand-bold.ttf
+
+      - name: Generate website badge SVG
+        env:
+          KHAND_FONT_PATH: /tmp/khand/khand-bold.ttf
+        run: node scripts/generate-website-badge.mjs
+
+      - name: Commit badge if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets/icons/website-badge.svg
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: generate Khand Bold website badge SVG"
+            git push
+          else
+            echo "No changes to commit"
+          fi
