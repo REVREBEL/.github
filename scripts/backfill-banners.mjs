@@ -6,10 +6,10 @@ import path from "node:path";
 import { createGitHubClient, listInstallationRepos } from "./sync-labels.mjs";
 
 const BANNER_BASES = [
-  "revrebel-readme-banner_dark",
-  "revrebel-readme-banner-light",
-  "revrebel-social-banner_dark",
-  "revrebel-social-banner_light",
+  "readme-banner_dark",
+  "readme-banner-light",
+  "social-banner_dark",
+  "social-banner_light",
 ];
 
 // Files uploaded to .github/assets/
