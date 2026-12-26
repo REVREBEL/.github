@@ -13,7 +13,7 @@ const BANNER_BASES = [
 ];
 
 // Files uploaded to .github/assets/
-const BANNER_FILES = BANNER_BASES.map((base) => `${base}.png`);
+const BANNER_FILES = BANNER_BASES.flatMap((base) => [`${base}.png`, `${base}.jpg`]);
 
 // Both .png and .jpg cleaned up from stray root assets/
 const LEGACY_FILES = BANNER_BASES.flatMap((base) => [`${base}.png`, `${base}.jpg`]);
