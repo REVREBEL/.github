@@ -21,10 +21,16 @@ function isProtectedBranchError(err) {
     (msg.includes("http 409") || msg.includes("http 403") || msg.includes("http 422")) &&
     (msg.includes("pull request") ||
       msg.includes("protected branch") ||
+      msg.includes("required status check") ||
       msg.includes("rules") ||
       msg.includes("gh006") ||
       msg.includes("gh013"))
   );
+}
+
+function isEmptyRepoError(err) {
+  const msg = String(err?.message || "").toLowerCase();
+  return msg.includes("http 409") && msg.includes("git repository is empty");
 }
 
 async function getExistingSha(request, fullName, repoPath, branch) {
@@ -134,6 +140,7 @@ async function main() {
 
   const summary = { direct: [], pr: [], skipped: [], failed: [], dryRun: [] };
 
+  for (const repo of repos) {
     const defaultBranch = repo.default_branch || "main";
     const tmpDir = await mkdtemp(path.join(os.tmpdir(), "banners-"));
 
@@ -164,6 +171,12 @@ async function main() {
         await uploadBannersToBranch(request, repo.full_name, defaultBranch, tmpDir);
         summary.direct.push(repo.full_name);
       } catch (directErr) {
+        if (isEmptyRepoError(directErr)) {
+          console.log(`[SKIP] ${repo.full_name}: Git repository has 0 commits`);
+          summary.skipped.push(`${repo.full_name} (empty)`);
+          continue;
+        }
+
         if (!isProtectedBranchError(directErr)) {
           throw directErr;
         }
@@ -184,8 +197,13 @@ async function main() {
         summary.pr.push(`${repo.full_name} -> ${prUrl}`);
       }
     } catch (repoErr) {
-      console.error(`[FAILED] ${repo.full_name}: ${repoErr.message || repoErr}`);
-      summary.failed.push(`${repo.full_name}: ${repoErr.message || repoErr}`);
+      if (isEmptyRepoError(repoErr)) {
+        console.log(`[SKIP] ${repo.full_name}: Git repository has 0 commits`);
+        summary.skipped.push(`${repo.full_name} (empty)`);
+      } else {
+        console.error(`[FAILED] ${repo.full_name}: ${repoErr.message || repoErr}`);
+        summary.failed.push(`${repo.full_name}: ${repoErr.message || repoErr}`);
+      }
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }
