@@ -237,7 +237,10 @@ async function main() {
     throw new Error(`Missing Khand Bold font file: ${fontPath}`);
   }
 
-  const font = opentype.loadSync(fontPath);
+  const fontBuffer = fs.readFileSync(fontPath);
+  const font = opentype.parse(
+    fontBuffer.buffer.slice(fontBuffer.byteOffset, fontBuffer.byteOffset + fontBuffer.byteLength)
+  );
   const fontName = font.names.fullName?.en || font.names.fontFamily?.en || path.basename(fontPath);
   process.stdout.write(`Loaded font: ${fontName} (${fontPath})\n`);
 
