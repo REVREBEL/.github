@@ -1,0 +1,45 @@
+name: Sync README Header & Footer
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "Optional single repo to target (e.g. REVREBEL/Metrics-Dataform or Metrics-Dataform). Leave blank for all repos."
+        required: false
+        type: string
+      apply:
+        description: "Apply changes (uncheck for dry-run)"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  sync-readmes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Mint installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.REVREBEL_GITHUB_CLIENT_ID }}
+          private-key: ${{ secrets.REVREBEL_GITHUB_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: write
+
+      - name: Run README sync
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          TARGET_REPOSITORY: ${{ inputs.repository }}
+          APPLY_REQUESTED: ${{ inputs.apply }}
+        run: |
+          if [[ "$APPLY_REQUESTED" == "true" ]]; then
+            node scripts/sync-readmes.mjs --apply
+          else
+            node scripts/sync-readmes.mjs
+          fi
