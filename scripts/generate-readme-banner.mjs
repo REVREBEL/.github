@@ -25,7 +25,7 @@ const bannerConfigs = [
   {
     name: 'README Light',
     inputPath: resolveTemplate('readme-banner_light'),
-    outputPath: path.join(outDir, 'revrebel-readme-banner-light.png'),
+    outputPath: path.join(outDir, 'readme-banner-light.png'),
     textColor: '#163666',
     subtitleColor: '#163666',
     titleX: 72,
@@ -39,7 +39,7 @@ const bannerConfigs = [
   {
     name: 'README Dark',
     inputPath: resolveTemplate('readme-banner_dark'),
-    outputPath: path.join(outDir, 'revrebel-readme-banner_dark.png'),
+    outputPath: path.join(outDir, 'readme-banner_dark.png'),
     textColor: '#163666',
     subtitleColor: '#163666',
     titleX: 72,
@@ -53,7 +53,7 @@ const bannerConfigs = [
   {
     name: 'Social Light',
     inputPath: resolveTemplate('social-banner_light'),
-    outputPath: path.join(outDir, 'revrebel-social-banner_light.png'),
+    outputPath: path.join(outDir, 'social-banner_light.png'),
     textColor: '#FAFAFA',
     subtitleColor: '#FAFAFA',
     titleX: 108,
@@ -67,7 +67,7 @@ const bannerConfigs = [
   {
     name: 'Social Dark',
     inputPath: resolveTemplate('social-banner_dark'),
-    outputPath: path.join(outDir, 'revrebel-social-banner_dark.png'),
+    outputPath: path.join(outDir, 'social-banner_dark.png'),
     textColor: '#FAFAFA',
     subtitleColor: '#FAFAFA',
     titleX: 108,
