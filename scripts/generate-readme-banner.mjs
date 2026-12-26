@@ -229,10 +229,11 @@ async function generateBanner(config, { title, subtitle }) {
     lineHeight: config.lineHeight,
   });
 
-  await image
-    .composite([{ input: overlay, top: 0, left: 0 }])
-    .png()
-    .toFile(config.outputPath);
+  const composited = image.composite([{ input: overlay, top: 0, left: 0 }]);
+  const jpgOutputPath = config.outputPath.replace(/\.png$/i, '.jpg');
+
+  await composited.clone().png().toFile(config.outputPath);
+  await composited.clone().jpeg({ quality: 92 }).toFile(jpgOutputPath);
 }
 
 async function main() {
