@@ -1,7 +1,13 @@
 name: API workflow
 
-on: [push, pull_request]
-
+on:
+  push:
+    paths:
+      - "api/**"
+  pull_request:
+    paths:
+      - "api/**"
+      
 jobs:
   build:
     runs-on: ubuntu-latest
