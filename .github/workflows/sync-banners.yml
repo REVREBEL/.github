@@ -1,4 +1,4 @@
-name: Sync Repo Banners
+name: Sync Banners
 
 on:
   workflow_dispatch:
