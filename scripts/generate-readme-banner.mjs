@@ -25,7 +25,7 @@ const bannerConfigs = [
   {
     name: 'README Light',
     inputPath: resolveTemplate('readme-banner_light'),
-    outputPath: path.join(outDir, 'readme-banner-light.png'),
+    outputPath: path.join(outDir, 'readme-banner_light.png'),
     textColor: '#163666',
     subtitleColor: '#163666',
     titleX: 72,
