@@ -8,6 +8,7 @@
   "rebaseWhen": "behind-base-branch",
   "prCreation": "not-pending",
   "internalChecksFilter": "strict",
+  "labels": ["dependencies"],
   "packageRules": [
     {
       "description": "Automerge stable patch updates after a 14-day release age",
@@ -30,6 +31,11 @@
       "minimumReleaseAge": "14 days",
       "automerge": true
     },
+    {
+      "description": "Automerge major updates",
+      "matchUpdateTypes": ["minor" ],
+      "automerge": true
+    }  
     {
       "description": "Never automerge pre-1.0 dependencies",
       "matchCurrentVersion": "/^0/",
