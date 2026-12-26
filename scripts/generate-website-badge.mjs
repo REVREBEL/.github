@@ -32,7 +32,7 @@ const d = font.getPath(TEXT, x, y, FONT_SIZE).toPathData(2);
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Website">
   <rect width="${width}" height="${height}" fill="${BG}" />
-  <path d="${d}" fill="${BG}" />
+  <path d="${d}" fill="${FG}" />
 </svg>
 `;
 
